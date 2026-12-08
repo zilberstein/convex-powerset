@@ -13,11 +13,8 @@ lemma bind_monotone {α β : Type}
   apply le_iff_supset.mp at h
   have h' x := le_iff_supset.mp (h' x)
   refine le_iff_supset.mpr ?_
-  simp only [bind, c_bind, Set.image, Set.mem_iUnion, exists_prop, Function.uncurry, Prod.exists,
-    Set.setOf_subset_setOf, forall_exists_index, and_imp]
-  intro _ μ f' _ hμ ⟨rfl, hf⟩ rfl
-  refine ⟨μ, f', ⟨μ, h hμ, rfl, ?_⟩, rfl⟩
-  refine Set.mem_pi.mpr fun x hx ↦ ?_
+  rintro _ ⟨μ, hμ, f', hf, rfl⟩
+  refine ⟨μ, h hμ, f', fun x hx ↦ ?_, rfl⟩
   cases x with
   | bot => exact Set.mem_univ _
   | coe x => exact h' x (hf x hx)
@@ -92,8 +89,10 @@ lemma distr_bind_iInter_subset {α β : Type}
       ∃ p : ℕ → Distr α × (WithBot α → Distr β),
         (∀ i, p i ∈ (A i) ×ˢ Set.univ.pi (Option.elim · Set.univ (K i))) ∧
         (∀ i, (Function.uncurry PMF.bind) (p i) = ν) := by
-    simp_all only [implies_true, distr_bind_image, Set.mem_iInter];
-    choose a ha hb using hν; exact ⟨a, ha, hb⟩
+    have hν' i : ν ∈ Function.uncurry PMF.bind ''
+        ((A i) ×ˢ Set.univ.pi (Option.elim · Set.univ (K i))) := by
+      rw [← distr_bind_image (hKne i)]; exact Set.mem_iInter.mp hν i
+    choose a ha hb using hν'; exact ⟨a, ha, hb⟩
   obtain ⟨U, hU⟩ : ∃ U : Ultrafilter ℕ, (U : Filter ℕ) ≤ Filter.atTop :=
     Ultrafilter.exists_le _
   obtain ⟨q, hq⟩ :
@@ -143,10 +142,8 @@ lemma distr_bind_iInter_subset {α β : Type}
       exact U.univ_sets
   refine ⟨ ?_, ?_, ?_ ⟩;
   · exact ⟨ q.1, fun x => Option.elim x gbot fun a => q.2 ( some a ) ⟩;
-  · simp_all only [Set.mem_iInter, Ultrafilter.coe_map, true_and, Set.mem_iUnion,
-    exists_prop];
-    refine ⟨q.1, ?_, rfl, ?_⟩
-    · intro i; exact (hq_mem i).1
+  · refine Set.mem_iUnion₂.mpr ⟨q.1, ?_, Set.mem_prod.mpr ⟨rfl, ?_⟩⟩
+    · exact Set.mem_iInter.mpr fun i => (hq_mem i).1
     · simp only [Set.mem_pi, PMF.mem_support_iff, ne_eq]; intro i hi
       cases i with
       | bot => exact Set.mem_univ _
@@ -163,6 +160,8 @@ lemma bind_continuous {α β : Type}
   · refine ωSup_le _ _ fun i ↦ ?_
     refine bind_monotone ?_ ?_ <;> exact le_ωSup _ _
   · refine le_iff_supset.mpr ?_
+    change (⋂ i, (c i).c_bind (cf i)) ⊆ (ωSup c).c_bind (ωSup cf)
+    simp only [c_bind_eq_distr_bind]
     -- Reduce to the `distr_bind` statement on underlying sets.
     refine distr_bind_iInter_subset (A := fun i => (c i).set)
       (K := fun i x => (cf i x).set) ?_ ?_ ?_ ?_ ?_

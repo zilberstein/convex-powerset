@@ -8,7 +8,7 @@ import ConvexPowerset.Distr.Topology
 
 instance : Pure ConvexPowerset where
   pure x := {
-    set := { pure x }
+    set := {μ | μ = pure x}
     nonempty := Set.singleton_nonempty _
     convex := by
       conv => arg 2; exact Set.image_singleton
@@ -16,31 +16,30 @@ instance : Pure ConvexPowerset where
     closed := isClosed_singleton
     upcl := by
       intro μ ν hle rfl
-      simp only [Set.mem_singleton_iff]; symm; apply proper_dist_maximal _ hle
+      change _ = _; symm; apply proper_dist_maximal _ hle
       refine PMF.pure_apply_of_ne _ _ ?_; symm; exact Option.some_ne_none _
   }
 
 namespace ConvexPowerset
 
 def c_bind {α β : Type} (c : ConvexPowerset α) (k : α → ConvexPowerset β) : Set (Distr β) :=
-    Function.uncurry PMF.bind '' ⋃ μ ∈ c, {μ} ×ˢ μ.support.pi (Option.elim · Set.univ (set ∘ k))
+  {ν | ∃ μ ∈ c, ∃ f : WithBot α → Distr β, (∀ x ∈ μ.support, f x ∈ with_bot k x) ∧ ν = μ.bind f}
+
+-- `c_bind` agrees with `distr_bind` on the underlying sets.
+lemma c_bind_eq_distr_bind {α β : Type} (c : ConvexPowerset α) (k : α → ConvexPowerset β) :
+    c.c_bind k = distr_bind c.set (set ∘ k) := by
+  ext ν; constructor
+  · rintro ⟨μ, hμ, f, hf, rfl⟩
+    refine ⟨⟨μ, f⟩, Set.mem_iUnion₂.mpr ⟨μ, hμ, Set.mem_prod.mpr ⟨rfl, ?_⟩⟩, rfl⟩
+    intro x hx; cases x <;> exact hf _ hx
+  · rintro ⟨⟨μ, f⟩, ⟨_, ⟨_, rfl⟩, _, ⟨hμ, rfl⟩, rfl, hf⟩, rfl⟩
+    exact ⟨μ, hμ, f, fun x hx ↦ by cases x <;> exact hf _ hx, rfl⟩
 
 lemma c_bind_nonempty {α β : Type} {s : ConvexPowerset α} {k : α → ConvexPowerset β} :
     (s.c_bind k).Nonempty := by
   obtain ⟨μ, hμ⟩ := s.nonempty
-  let g t := Option.elim t Set.univ (ConvexPowerset.set ∘ k)
-  have hf : (μ.support.pi g).Nonempty := by {
-    apply (Set.pi_nonempty_iff (s := μ.support) (t := g)).2
-    intro x; match x with
-    | ⊥ => use ⊥; intro hb; simp [g, Option.elim]
-    | WithBot.some y =>
-        have ⟨ν, hν⟩ := (k y).nonempty
-        use ν; intro hy; exact hν
-  }
-  rcases hf with ⟨f, hf⟩; use (PMF.bind μ f)
-  refine (Set.mem_image _ _ _).mpr ⟨⟨μ, f⟩, ?_, rfl⟩
-  · simp only [Set.mem_iUnion, exists_prop]
-    exact ⟨μ, hμ, rfl, hf⟩
+  exact ⟨_, μ, hμ, fun x ↦ (with_bot k x).nonempty.some,
+    fun x _ ↦ (with_bot k x).nonempty.some_mem, rfl⟩
 
 -- Lemma B.1 from. POPL '25
 lemma countably_convex' {ι α : Type} {s : ConvexPowerset α} {ξ : PMF ι} {f : ι → Distr α}
@@ -62,30 +61,31 @@ lemma convex_hassum_1 {α : Type} {d₁ d₂ : α → ENNReal} {p q : ENNReal}
 noncomputable def convex_sum {α : Type} (μ ν : Distr α) (p q : ENNReal) (h : p + q = 1) : Distr α :=
   ⟨ p • μ.val + q • ν.val, convex_hassum_1 μ.property ν.property h ⟩
 
+lemma convex_sum_apply {α : Type} {μ ν : Distr α} {p q : ENNReal} {h : p + q = 1}
+    {x : WithBot α} : convex_sum μ ν p q h x = p * μ x + q * ν x := rfl
+
 lemma convex_sum_0_left {α : Type} {μ ν : Distr α} {q : ENNReal} {h : 0 + q = 1} :
     convex_sum μ ν 0 q h = ν := by
-  unfold convex_sum; simp only [zero_add] at h; subst h; simp
+  unfold convex_sum; simp only [zero_add] at h; subst h; simp; rfl
 
 lemma convex_sum_0_right {α : Type} {μ ν : Distr α} {p : ENNReal} {h : p + 0 = 1} :
     convex_sum μ ν p 0 h = μ := by
-  unfold convex_sum; simp only [add_zero] at h; subst h; simp
+  unfold convex_sum; simp only [add_zero] at h; subst h; simp; rfl
 
 end Distr
 
 -- Lemma B.1 from POPL '25
 lemma c_bind_convex {α β : Type} {s : ConvexPowerset α} {k : α → ConvexPowerset β} :
     Convex ENNReal (Subtype.val '' s.c_bind k) := by
-  simp only [Set.image, c_bind, Set.mem_iUnion, exists_prop, Prod.exists,
-    Function.uncurry_apply_pair, Subtype.exists, exists_and_right, exists_eq_right]
-  rintro d₁ ⟨hs₁, μ, f, ⟨_, hμ, rfl, hf⟩, heq₁⟩
-  rintro d₂ ⟨hs₂, ν, g, ⟨_, hν, rfl, hg⟩, heq₂⟩
+  rintro _ ⟨⟨d₁, hs₁⟩, ⟨μ, hμ, f, hf, heq₁⟩, rfl⟩
+  rintro _ ⟨⟨d₂, hs₂⟩, ⟨ν, hν, g, hg, heq₂⟩, rfl⟩
   intro p q hp hq hsum
   let ξ := Distr.convex_sum μ ν p q hsum
   have hdsum x (h : x ∈ ξ.support) : (p * μ x / ξ x) + (q * ν x / ξ x) = 1 := by
-    simp only [DFunLike.coe, Distr.convex_sum, Pi.add_apply, Pi.smul_apply, smul_eq_mul, ξ]
+    simp only [Distr.convex_sum_apply, ξ]
     rw [← ENNReal.add_div]
     refine ENNReal.div_self h (ne_top_of_le_ne_top ENNReal.one_ne_top ?_)
-    nth_rewrite 3 [← hsum]; refine add_le_add ?_ ?_
+    refine le_of_le_of_eq (add_le_add ?_ ?_) hsum
     · refine LE.le.trans (mul_le_mul (le_refl _) (distr_upper_bound _ _) bot_le bot_le) ?_; simp
     · refine LE.le.trans (mul_le_mul (le_refl _) (distr_upper_bound _ _) bot_le bot_le) ?_; simp
   let d x (h : x ∈ ξ.support) := Distr.convex_sum (f x) (g x) _ _ (hdsum x h)
@@ -94,19 +94,19 @@ lemma c_bind_convex {α β : Type} {s : ConvexPowerset α} {k : α → ConvexPow
     · exact ⟨d x hx, fun _ ↦ rfl⟩
     · exact ⟨⊥, fun hc ↦ False.elim (hx hc)⟩
   choose f' hf' using hr
-  refine ⟨?_, ξ, f', ⟨ξ, ?_, Set.mem_singleton _, ?_⟩, ?_⟩
-  · exact Distr.convex_hassum_1 hs₁ hs₂ hsum
+  refine ⟨⟨_, Distr.convex_hassum_1 hs₁ hs₂ hsum⟩, ⟨ξ, ?_, f', ?_, ?_⟩, rfl⟩
   · have h1 := (Set.mem_image Subtype.val _ _).mpr ⟨μ, hμ, rfl⟩
     have h2 := (Set.mem_image Subtype.val _ _).mpr ⟨ν, hν, rfl⟩
     have h := s.convex h1 h2 hp hq hsum
     obtain ⟨ξ', hξ, heq⟩ := (Set.mem_image Subtype.val s.set ξ.val).mp h
     apply Subtype.ext at heq; subst heq; exact hξ
-  · intro x hx; simp only; rw [hf' x hx]; cases x with
+  · intro x hx; rw [hf' x hx]; cases x with
     | bot => exact Set.mem_univ _
     | coe x =>
-      simp only [Option.elim, Function.comp_apply]
-      simp only [Distr.convex_sum, PMF.mem_support_iff, DFunLike.coe, Pi.add_apply, Pi.smul_apply,
-        smul_eq_mul, ne_eq, add_eq_zero, mul_eq_zero, not_and, not_or, ξ] at hx
+      change _ ∈ k x
+      have hxs := hx
+      replace hx : ¬(p * μ x + q * ν x = 0) := hx
+      simp only [add_eq_zero, mul_eq_zero, not_and, not_or] at hx
       by_cases hμx : μ x = 0
       · unfold d; simp only [hμx, mul_zero, ENNReal.zero_div]
         have hνx := (hx (Or.inr hμx)).2
@@ -117,30 +117,28 @@ lemma c_bind_convex {α β : Type} {s : ConvexPowerset α} {k : α → ConvexPow
         · unfold d; unfold Distr.convex_sum
           have h1 := (Set.mem_image Subtype.val _ _).mpr ⟨f x, hf _ hμx, rfl⟩
           have h2 := (Set.mem_image Subtype.val _ _).mpr ⟨g x, hg _ hνx, rfl⟩
-          have h := (k x).convex h1 h2 bot_le bot_le (hdsum x (by {
-            simp only [Distr.convex_sum, PMF.mem_support_iff, DFunLike.coe, Pi.add_apply,
-              Pi.smul_apply, smul_eq_mul, ne_eq, add_eq_zero, mul_eq_zero, not_and, not_or, ξ]
-            exact hx
-          }))
+          have h := (k x).convex h1 h2 bot_le bot_le (hdsum x hxs)
           obtain ⟨ξ', hξ, heq⟩ := (Set.mem_image Subtype.val _ _).mp h
           simp_rw [← heq]; exact hξ
-  · ext z; refine (PMF.bind_apply _ _ _).trans ?_
+  · symm; ext z; refine (PMF.bind_apply _ _ _).trans ?_
     have h1 := congrArg Subtype.val heq₁; simp only at h1; subst h1
     have h2 := congrArg Subtype.val heq₂; simp only at h2; subst h2
-    simp only [DFunLike.coe, PMF.bind, Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+    refine Eq.trans ?_ (congrArg₂ (· + ·) (congrArg (p * ·) (PMF.bind_apply μ f z))
+      (congrArg (q * ·) (PMF.bind_apply ν g z))).symm
+    show _ = p * ∑' a, μ a * f a z + q * ∑' a, ν a * g a z
     rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_mul_left, ← ENNReal.tsum_add]
-    refine tsum_congr fun x ↦ ?_; by_cases hξ : x ∈ ξ.support
-    · rw [hf' _ hξ]; simp only [Distr.convex_sum, DFunLike.coe, Pi.add_apply, Pi.smul_apply,
-        smul_eq_mul, d]
+    refine tsum_congr fun x ↦ ?_; show ξ x * f' x z = _; by_cases hξ : x ∈ ξ.support
+    · rw [hf' _ hξ]; simp only [Distr.convex_sum_apply, d]
       rw [ENNReal.div_eq_inv_mul, ENNReal.div_eq_inv_mul]
       rw [mul_assoc, mul_assoc, mul_assoc, ← mul_add, ← mul_assoc]
       rw [ENNReal.mul_inv_cancel]
       · simp [mul_assoc]
       · exact hξ
       · exact ne_top_of_le_ne_top ENNReal.one_ne_top (distr_upper_bound _ _)
-    · simp only [PMF.mem_support_iff, ne_eq, Decidable.not_not] at hξ; rw [distr_coe.symm.trans hξ]
-      simp only [DFunLike.coe, Distr.convex_sum, Pi.add_apply, Pi.smul_apply, smul_eq_mul,
-        add_eq_zero, mul_eq_zero, ξ] at hξ
+    · have hξ0 : ξ x = 0 := by by_contra hc; exact hξ hc
+      rw [hξ0]
+      replace hξ : p * μ x + q * ν x = 0 := hξ0
+      simp only [add_eq_zero, mul_eq_zero] at hξ
       rcases hξ with ⟨hp | hμx, hq | hνx⟩
       · subst hp; subst hq; simp
       · subst hp; rw [hνx]; simp
@@ -155,29 +153,27 @@ theorem tsum_sub' {ι : Type} {f : ι → ENNReal} {g : ι → ENNReal} (h₁ : 
 
 lemma bind_toReal {α β : Type} {μ : Distr α} {f : WithBot α → Distr β} {y : WithBot β} :
     (μ.bind f y).toReal = ∑' x, (μ x).toReal * (f x y).toReal := by
-  rw [PMF.bind_apply]; refine (ENNReal.tsum_toReal_eq ?_).trans ?_
+  refine (congrArg ENNReal.toReal (PMF.bind_apply μ f y)).trans ?_
+  refine (ENNReal.tsum_toReal_eq ?_).trans ?_
   · intro _; refine ne_top_of_le_ne_top ENNReal.one_ne_top ?_
     exact mul_le_one₀ (distr_upper_bound _ _) bot_le (distr_upper_bound _ _)
   · refine tsum_congr fun x ↦ ?_; simp only [ENNReal.toReal_mul]; rfl
 
 lemma c_bind_closed {α β : Type} {s : ConvexPowerset α} {k : α → ConvexPowerset β} :
     IsClosed (s.c_bind k) :=
-  bind_closed s.closed
+  c_bind_eq_distr_bind s k ▸ bind_closed s.closed
     (fun x ↦ (k x).nonempty)
     (fun x ↦ (k x).closed)
 
 lemma c_bind_upcl {α β : Type} {s : ConvexPowerset α} {k : α → ConvexPowerset β} :
     IsUpperSet (s.c_bind k) := by
-  simp only [c_bind, Set.image, Set.mem_iUnion, exists_prop, Prod.exists,
-    Function.uncurry_apply_pair, isUpperSet_setOf]
   intro ν₁ ν₂ hle
-  rintro ⟨μ, f, ⟨_, hμ, rfl, h⟩, rfl⟩
-  refine ⟨μ, ?_⟩
+  rintro ⟨(μ : PMF (WithBot α)), hμ, (f : WithBot α → PMF (WithBot β)), h, rfl⟩
   by_cases h0 : μ.bind f ⊥ = 0
-  · exact ⟨f, ⟨μ, hμ, rfl, h⟩, proper_dist_maximal h0 hle⟩
+  · exact ⟨μ, hμ, f, h, (proper_dist_maximal h0 hle).symm⟩
   · -- Δ y is the amout of missing probability mass for y, scaled by the amount of unassigned mass
     let Δ (y : β) := (ν₂ y - μ.bind f y) / μ.bind f ⊥
-    let g x : Distr β :=
+    let g x : PMF (WithBot β) :=
       ⟨ fun y ↦ match y with
         | some y => f x y + f x ⊥ * Δ y
         | none => f x ⊥ * (1 - tsum Δ),
@@ -225,7 +221,7 @@ lemma c_bind_upcl {α β : Type} {s : ConvexPowerset α} {k : α → ConvexPower
             convert ENNReal.summable.hasSum using 1;
             symm; exact total_prob _
     ⟩
-    refine ⟨g, ⟨μ, hμ, rfl, ?_⟩, ?_⟩
+    refine ⟨μ, hμ, g, ?_, ?_⟩
     · intro x hx; cases x with
       | bot => exact Set.mem_univ _
       | coe x =>
@@ -246,7 +242,7 @@ lemma c_bind_upcl {α β : Type} {s : ConvexPowerset α} {k : α → ConvexPower
           · exact fun y => hle y;
         rw [ ← htΔ, ENNReal.div_eq_inv_mul ];
         rw [ ← ENNReal.tsum_mul_left ] ; exact tsum_congr fun _ => by rw [ ENNReal.div_eq_inv_mul ]
-      refine PMF.ext fun x => ?_;
+      refine (PMF.ext fun x => ?_).symm;
       rcases x with ( _ | x ) <;> simp_all only [Set.mem_pi, PMF.mem_support_iff, ne_eq,
         PMF.bind_apply];
       · -- Substitute htΔ into the expression for the sum.
@@ -269,8 +265,7 @@ lemma c_bind_upcl {α β : Type} {s : ConvexPowerset α} {k : α → ConvexPower
       · convert congrArg₂ ( · + · )
             (show ∑' a : WithBot α, μ a * ( f a ) ↑x = ( μ.bind f ) ↑x from ?_)
             (show ∑' a : WithBot α, μ a * ( f a ⊥ * Δ x ) = ν₂ ↑x - ( μ.bind f ) ↑x from ?_) using 1
-        · rw [ ← ENNReal.tsum_add ] ; congr ; ext a ; simp only [g] ; ring_nf;
-          erw [ mul_add ] ; ring!;
+        · rw [ ← ENNReal.tsum_add ]; exact tsum_congr fun a => mul_add _ _ _
         · exact Eq.symm (add_tsub_cancel_of_le (hle x))
         · rw [ PMF.bind_apply ];
         · convert congrArg ( · * Δ x )
@@ -305,12 +300,8 @@ lemma mem_bind {α β : Type} {s : ConvexPowerset α}
     ∃ μ ∈ s,
       ∃ f ∈ μ.support.pi fun x ↦ Option.elim x Set.univ (ConvexPowerset.set ∘ k),
         ν = μ.bind f := by
-  constructor
-  · rintro ⟨⟨ξ, f⟩, ⟨_, ⟨_, rfl⟩, _, ⟨hξ, rfl⟩, rfl, hf⟩, rfl⟩
-    refine ⟨ξ, hξ, f, hf, ?_⟩; rfl
-  · rintro ⟨ξ, hξ, f, hf, rfl⟩; refine ⟨⟨ξ, f⟩, ?_⟩
-    simp only [Set.mem_iUnion, exists_prop, Function.uncurry_apply_pair]
-    exact ⟨⟨ξ, hξ, Set.mem_singleton _, hf⟩, True.intro⟩
+  constructor <;> rintro ⟨ξ, hξ, f, hf, rfl⟩ <;>
+    exact ⟨ξ, hξ, f, fun x hx ↦ by cases x <;> exact hf _ hx, rfl⟩
 
 instance : Monad ConvexPowerset where
 

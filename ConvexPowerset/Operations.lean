@@ -78,36 +78,32 @@ def singleton' {α : Type} (μ : Distr α) : ConvexPowerset α :=
     | Option.some x => pure x
 
 lemma self_mem_singleton' {α : Type} (μ : Distr α) : μ ∈ singleton' μ := by
-  simp only [singleton', prob, Bind.bind, bind, c_bind, Set.image, Set.mem_iUnion, exists_prop,
-    Function.uncurry, Prod.exists]
-  refine ⟨μ.to_distr, ?_, ⟨_, rfl, rfl, ?_⟩, ?_⟩
-  · use fun x ↦ pure
-      (match x with
-        | Option.none => ⊥
-        | Option.some x => x)
-  · refine Set.mem_pi.mpr fun x hx ↦ ?_; simp only; cases x with
+  let f : WithBot (WithBot α) → Distr α := fun x ↦ PMF.pure
+    (match x with
+      | Option.none => (⊥ : WithBot α)
+      | Option.some x => x)
+  show μ ∈ (singleton' μ).set
+  refine ⟨μ.to_distr, rfl, f, ?_, ?_⟩
+  · intro x hx; cases x with
     | bot => exact Set.mem_univ _
-    | coe x => simp only [Option.elim, Function.comp_apply]; cases x with
+    | coe x => cases x with
       | bot => exact Set.mem_univ _
       | coe x => rfl
-  · refine (PMF.bind_pure_comp _ _).trans ?_; ext x
-    simp only [PMF.to_distr, PMF.map_apply]
-    refine (@tsum_eq_single _ _ _ _ _
-      (SummationFilter.instLeAtTopUnconditional _) _ (Option.some x) ?_).trans ?_
-    · intro y hy; cases y with
-      | none => simp only [DFunLike.coe, ite_self]
-      | some y =>
-        simp only [ite_eq_right_iff]; rintro rfl; contradiction
-    · simp only [↓reduceIte, DFunLike.coe]
+  · symm; ext x
+    show (PMF.bind μ.to_distr f) x = μ x
+    refine (PMF.bind_apply _ _ x).trans ?_
+    rw [tsum_eq_single (WithBot.some x : WithBot (WithBot α))]
+    · show μ x * (PMF.pure x) x = μ x
+      rw [PMF.pure_apply_self, mul_one]
+    · intro y hy; rcases y with _ | y
+      · exact zero_mul _
+      · show μ y * (PMF.pure y) x = 0
+        rw [PMF.pure_apply_of_ne _ _ (fun h => hy (congrArg WithBot.some h.symm)), mul_zero]
 
 lemma singleton'_set_eq {α : Type} (μ : Distr α) :
     (singleton' μ).set = { ν | μ ≤ ν } := by
   ext ν; constructor
-  · rintro ⟨⟨ν, f⟩, ⟨s, h, hs⟩, ⟨_, rfl, rfl, hf⟩, rfl⟩
-    obtain ⟨ξ, rfl⟩ := Set.mem_range.mp h; clear h
-    obtain ⟨_, h, h'⟩ := hs
-    obtain ⟨rfl, rfl⟩ := Set.mem_range.mp h; clear h
-    rcases h' with ⟨rfl, h⟩; simp only [Function.uncurry_apply_pair, Set.mem_setOf_eq]
+  · rintro ⟨_, rfl, f, h, rfl⟩
     intro x; by_cases hx : μ x = 0
     · rw [hx]; exact bot_le
     · conv => rhs; exact PMF.bind_apply _ _ _
@@ -117,9 +113,7 @@ lemma singleton'_set_eq {α : Type} (μ : Distr α) :
       have hx' : some (some x) ∈ (PMF.to_distr μ).support := by
         refine (PMF.mem_support_iff _ _).mpr ?_
         simp only [PMF.to_distr, DFunLike.coe]; exact hx
-      have := Set.mem_pi.mp h (some (some x)) hx'
-      simp only [Option.elim_some, Function.comp_apply] at this
-      have := Set.mem_singleton_iff.mp this
+      have : f (some (some x)) = PMF.pure (some x) := (mem_pure x).mp (h (some (some x)) hx')
       conv => lhs; arg 1; exact this
       exact PMF.pure_apply_self _
   · intro hle; exact (singleton' _).upcl hle (self_mem_singleton' _)
@@ -144,10 +138,11 @@ lemma finite_distrs_closed {ι : Type} [Finite ι] :
         refine ne_top_of_le_ne_top ENNReal.one_ne_top ?_
         rw [← μ.property.tsum_eq, total_prob]; exact le_self_add
     · rintro ⟨μ, rfl⟩
-      simp only [DFunLike.coe, Function.comp_def, PMF.to_distr, Set.mem_setOf_eq]
-      rw [← ENNReal.tsum_toNNReal_eq, HasSum.tsum_eq μ.property]
-      · rfl
-      · intro x; exact ne_top_of_le_ne_top ENNReal.one_ne_top (PMF.coe_le_one _ _)
+      show ∑' x : ι, ((PMF.to_distr μ) (some x)).toNNReal = 1
+      calc ∑' x : ι, ((PMF.to_distr μ) (some x)).toNNReal
+          = ∑' x : ι, (μ x).toNNReal := rfl
+        _ = (∑' x, μ x).toNNReal := (ENNReal.tsum_toNNReal_eq fun x => PMF.apply_ne_top μ x).symm
+        _ = 1 := by rw [PMF.tsum_coe, ENNReal.toNNReal_one]
 
 -- Construct a convex powerset as the convex hull of a finite type
 def finitely_generated {ι : Type} [Finite ι] [Nonempty ι] : ConvexPowerset ι := {
@@ -183,27 +178,23 @@ def nondet {ι α : Type} [Finite ι] [Nonempty ι] (s : ι → ConvexPowerset �
 
 lemma mem_nondet {ι α : Type} [Finite ι] [Nonempty ι] {s : ι → ConvexPowerset α} {μ : Distr α} :
     μ ∈ nondet s ↔ ∃ ξ : PMF ι, ∃ k ∈ ξ.support.pi (set ∘ s), μ = ξ.bind k := by
-  simp only [Membership.mem, Set.Mem, nondet, bind, c_bind, Set.image, finitely_generated,
-    Bind.bind, Prod.exists, Function.uncurry_apply_pair]
+  change μ ∈ c_bind finitely_generated s ↔ _
   constructor
-  · rintro ⟨_, f, ⟨_, ⟨ν, rfl⟩, _, ⟨⟨ξ, _, rfl⟩, rfl⟩, rfl, hf⟩, rfl⟩
-    refine ⟨ξ, fun x ↦ f x, ?_, ?_⟩
-    · refine Set.mem_pi.mpr ?_; intro i hi
-      exact Set.mem_pi.mp hf i hi
-    · ext x; simp only [DFunLike.coe, PMF.bind, total_prob]
-      conv => lhs; arg 2; exact zero_mul _
-      rw [add_zero]; rfl
+  · rintro ⟨_, ⟨ξ, _, rfl⟩, f, hf, rfl⟩
+    refine ⟨ξ, fun x ↦ f x, fun i hi ↦ hf i hi, ?_⟩
+    ext x
+    refine ((PMF.bind_apply _ _ x).trans (total_prob _)).trans ?_
+    refine ((congrArg₂ (· + ·) rfl (zero_mul _)).trans (add_zero _)).trans ?_
+    exact (PMF.bind_apply _ _ x).symm
   · rintro ⟨ξ, f, hf, rfl⟩
-    refine ⟨PMF.to_distr ξ, with_bot f (β := Distr α), ?_, ?_⟩
-    · refine Set.mem_biUnion ?_ ⟨rfl, ?_⟩ (x := PMF.to_distr ξ)
-      · exact ⟨ξ, True.intro, rfl⟩
-      · refine Set.mem_pi.mpr fun i hi ↦ ?_; cases i with
-        | bot => contradiction
-        | coe i =>
-          simp only [Option.elim, Function.comp_apply, with_bot]
-          exact Set.mem_pi.mp hf i hi
-    · ext x
-      simp only [DFunLike.coe, PMF.bind, PMF.to_distr, total_prob, zero_mul, add_zero, with_bot]
+    refine ⟨PMF.to_distr ξ, ⟨ξ, Set.mem_univ _, rfl⟩, with_bot f (β := Distr α), ?_, ?_⟩
+    · intro i hi; cases i with
+      | bot => contradiction
+      | coe i => exact hf i hi
+    · symm; ext x
+      refine ((PMF.bind_apply _ _ x).trans (total_prob _)).trans ?_
+      refine ((congrArg₂ (· + ·) rfl (zero_mul _)).trans (add_zero _)).trans ?_
+      exact (PMF.bind_apply _ _ x).symm
 
 lemma nondet_monotone {ι α : Type} [Finite ι] [Nonempty ι] : Monotone (@nondet ι α _ _) :=
   fun _ _ ↦ bind_monotone (le_refl _)
