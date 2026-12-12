@@ -5,9 +5,11 @@ Authors: Noam Zilberstein
 import ConvexPowerset.Monad
 import ConvexPowerset.Powerdomain
 
+universe u
+
 namespace ConvexPowerset
 
-lemma bind_monotone {α β : Type}
+lemma bind_monotone {α β : Type u}
     {s t : ConvexPowerset α} {f g : α → ConvexPowerset β}
     (h : s ≤ t) (h' : f ≤ g) : s.bind f ≤ t.bind g := by
   apply le_iff_supset.mp at h
@@ -23,7 +25,7 @@ open OmegaCompletePartialOrder
 
 namespace Chain
 
-def bind {α β : Type}
+def bind {α β : Type u}
     (c : Chain (ConvexPowerset α))
     (cf : Chain (α → ConvexPowerset β)) :
     Chain (ConvexPowerset β) := {
@@ -41,7 +43,7 @@ open Filter Topology in
 space converges to `(μ, g)` and `Function.uncurry PMF.bind` tends to `ν` along `W`, then `ν` is a
 `PMF.bind` of `μ` with a choice function agreeing with `g` on `some` (the `⊥`-component `gbot`
 absorbs the escaped mass). -/
-lemma bind_reconstruct_of_ultrafilter {α β : Type}
+lemma bind_reconstruct_of_ultrafilter {α β : Type u}
     {μ : Distr α} {g : WithBot α → Distr β} {ν : Distr β}
     (W : Ultrafilter (Distr α × (WithBot α → Distr β)))
     (hWp : ↑W ≤ 𝓝 (μ, g))
@@ -78,7 +80,7 @@ closed nonempty sets `K i x`, an element of every `distr_bind (A i) (K i)` is re
 the weak topology (mass can escape to `⊥`), so this is proven by extracting an ultrafilter limit
 of a sequence of witnesses and reconstructing the limit distribution explicitly, exactly as in
 `bind_closed`. -/
-lemma distr_bind_iInter_subset {α β : Type}
+lemma distr_bind_iInter_subset {α β : Type u}
     {A : ℕ → Set (Distr α)} {K : ℕ → α → Set (Distr β)}
     (hAcl : ∀ i, IsClosed (A i)) (hAanti : Antitone A)
     (hKcl : ∀ i x, IsClosed (K i x)) (hKne : ∀ i x, (K i x).Nonempty)
@@ -152,7 +154,7 @@ lemma distr_bind_iInter_subset {α β : Type}
         exact hq_mem j |>.2 (some x) (Set.mem_univ _)
   · exact hgbot
 
-lemma bind_continuous {α β : Type}
+lemma bind_continuous {α β : Type u}
     (c : Chain (ConvexPowerset α))
     (cf : Chain (α → ConvexPowerset β)) :
     ωSup (Chain.bind c cf)  = (ωSup c).bind (ωSup cf) := by

@@ -4,6 +4,8 @@ Authors: Noam Zilberstein
 -/
 import ConvexPowerset.Operations
 
+universe u
+
 abbrev Var := String
 abbrev Val := ℚ
 abbrev Mem := Var → Val
@@ -66,13 +68,13 @@ lemma Φ_continuous (c : Mem → ConvexPowerset Mem) (e : Expr) : ωScottContinu
       if e σ = 1 then c σ >>= ch i else if e σ = 0 then pure σ else ⊥
     rw [if_neg h]
 
-def with_prob {α : Type} (v : Val) (f : {p : NNReal} → p ≤ 1 → ConvexPowerset α) :
+def with_prob {α : Type u} (v : Val) (f : {p : NNReal} → p ≤ 1 → ConvexPowerset α) :
     ConvexPowerset α :=
   if h : 0 ≤ v ∧ v ≤ 1 then
     f (p := ⟨v, Rat.cast_nonneg.mpr h.1⟩) (by convert (Rat.cast_le (K := Real)).mpr h.2; aesop)
   else ⊥
 
-def sem (c : Cmd) (σ : Mem) : ConvexPowerset Mem :=
+noncomputable def sem (c : Cmd) (σ : Mem) : ConvexPowerset Mem :=
   match c with
   | Cmd.skip => pure σ
   | Cmd.seq c₁ c₂ => sem c₁ σ >>= sem c₂

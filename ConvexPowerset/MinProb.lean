@@ -5,9 +5,11 @@ Authors: Noam Zilberstein
 import ConvexPowerset.Operations
 import ConvexPowerset.Powerdomain
 
+universe u
+
 namespace ConvexPowerset
 
-variable {α : Type}
+variable {α : Type u}
 
 noncomputable def minProb (s : ConvexPowerset α) (E : Set α) : ENNReal :=
   ⨅ μ ∈ s, ∑' x : E, μ (some x)
@@ -87,7 +89,7 @@ lemma minProb_ωScottContinuous (E : Set α) : ωScottContinuous (minProb · E) 
 
 /-- The probability of an event under a `PMF.bind` is the average of the probabilities of the
 event under the branches. -/
-lemma prob_pmf_bind {ι β : Type} {ξ : PMF ι} {k : ι → Distr β} {ν : Distr β}
+lemma prob_pmf_bind {ι β : Type u} {ξ : PMF ι} {k : ι → Distr β} {ν : Distr β}
     (hν : ν = ξ.bind k) (E : Set β) :
     ∑' y : E, ν (some (y : β)) = ∑' i : ι, ξ i * ∑' y : E, k i (some (y : β)) := by
   have h : ∀ y : β, ν (some y) = ∑' i : ι, ξ i * k i (some y) := by
@@ -98,14 +100,14 @@ lemma prob_pmf_bind {ι β : Type} {ξ : PMF ι} {k : ι → Distr β} {ν : Dis
 
 /-- Specialisation of `prob_pmf_bind` to a bind of distributions, phrased with the `Distr`
 coercion. -/
-lemma prob_distr_bind {β : Type} {μ : Distr α} {g : WithBot α → Distr β} {ν : Distr β}
+lemma prob_distr_bind {β : Type u} {μ : Distr α} {g : WithBot α → Distr β} {ν : Distr β}
     (hν : ν = μ.bind g) (E : Set β) :
     ∑' y : E, ν (some (y : β)) = ∑' z : WithBot α, μ z * ∑' y : E, g z (some (y : β)) := by
   rw [prob_pmf_bind hν E]
   exact tsum_congr fun _ ↦ rfl
 
 /-- The distribution putting all its mass on `⊥` assigns probability zero to every event. -/
-lemma prob_bot_distr {β : Type} (E : Set β) :
+lemma prob_bot_distr {β : Type u} (E : Set β) :
     ∑' y : E, (PMF.pure (⊥ : WithBot β) : Distr β) (some (y : β)) = 0 := by
   have h : ∀ y : β, (PMF.pure (⊥ : WithBot β) : Distr β) (some y) = 0 :=
     fun y ↦ PMF.pure_apply_of_ne _ _ WithBot.coe_ne_bot
@@ -113,7 +115,7 @@ lemma prob_bot_distr {β : Type} (E : Set β) :
 
 /-- Summing the weights `μ x * minProb (f x) E` over the support of `μ` is the same as summing
 over all of `α`, since the weights vanish off the support. -/
-lemma tsum_support_weights {β : Type} (μ : Distr α) (f : α → ConvexPowerset β) (E : Set β) :
+lemma tsum_support_weights {β : Type u} (μ : Distr α) (f : α → ConvexPowerset β) (E : Set β) :
     ∑' x : { x : α | WithBot.some x ∈ μ.support }, μ x * minProb (f x) E =
       ∑' x : α, μ (some x) * minProb (f x) E := by
   refine tsum_subtype_eq_of_support_subset (f := fun x : α ↦ μ (some x) * minProb (f x) E) ?_
@@ -123,7 +125,7 @@ lemma tsum_support_weights {β : Type} (μ : Distr α) (f : α → ConvexPowerse
 
 /-- Given `μ ∈ s`, binding it with minimising distributions for each branch produces an element of
 `s >>= f` whose event probability is the average of the branch minima. -/
-lemma minProb_bind_le {β : Type} (s : ConvexPowerset α) (f : α → ConvexPowerset β) (E : Set β) :
+lemma minProb_bind_le {β : Type u} (s : ConvexPowerset α) (f : α → ConvexPowerset β) (E : Set β) :
     minProb (s >>= f) E ≤
     ⨅ μ ∈ s, ∑' x : { x : α | WithBot.some x ∈ μ.support }, μ x * minProb (f x) E := by
   refine le_iInf₂ fun μ hμ ↦ ?_
@@ -143,7 +145,7 @@ lemma minProb_bind_le {β : Type} (s : ConvexPowerset α) (f : α → ConvexPowe
 
 /-- Every element of `s >>= f` has event probability at least the average, over some `μ ∈ s`, of
 the branch minima. -/
-lemma le_minProb_bind {β : Type} (s : ConvexPowerset α) (f : α → ConvexPowerset β) (E : Set β) :
+lemma le_minProb_bind {β : Type u} (s : ConvexPowerset α) (f : α → ConvexPowerset β) (E : Set β) :
     (⨅ μ ∈ s, ∑' x : { x : α | WithBot.some x ∈ μ.support }, μ x * minProb (f x) E) ≤
       minProb (s >>= f) E := by
   refine le_iInf₂ fun ν hν ↦ ?_
@@ -159,12 +161,12 @@ lemma le_minProb_bind {β : Type} (s : ConvexPowerset α) (f : α → ConvexPowe
   · replace hx : μ (some x) = 0 := by by_contra hc; exact hx hc
     exact le_of_eq_of_le (mul_eq_zero_of_left hx _) bot_le
 
-lemma minProb_bind {β : Type} (s : ConvexPowerset α) (f : α → ConvexPowerset β) (E : Set β) :
+lemma minProb_bind {β : Type u} (s : ConvexPowerset α) (f : α → ConvexPowerset β) (E : Set β) :
     minProb (s >>= f) E =
     ⨅ μ ∈ s, ∑' x : { x : α | WithBot.some x ∈ μ.support }, μ x * minProb (f x) E :=
   le_antisymm (minProb_bind_le s f E) (le_minProb_bind s f E)
 
-lemma minProb_nondet {ι : Type} [Finite ι] [Nonempty ι] (s : ι → ConvexPowerset α) (E : Set α) :
+lemma minProb_nondet {ι : Type u} [Finite ι] [Nonempty ι] (s : ι → ConvexPowerset α) (E : Set α) :
     minProb (nondet s) E = ⨅ i : ι, minProb (s i) E := by
   refine le_antisymm ?_ ?_
   · refine le_iInf fun i ↦ ?_

@@ -6,6 +6,8 @@ import ConvexPowerset.Basic
 import ConvexPowerset.Distr.Monad
 import ConvexPowerset.Distr.Topology
 
+universe u
+
 instance : Pure ConvexPowerset where
   pure x := {
     set := {μ | μ = pure x}
@@ -22,11 +24,11 @@ instance : Pure ConvexPowerset where
 
 namespace ConvexPowerset
 
-def c_bind {α β : Type} (c : ConvexPowerset α) (k : α → ConvexPowerset β) : Set (Distr β) :=
+def c_bind {α β : Type u} (c : ConvexPowerset α) (k : α → ConvexPowerset β) : Set (Distr β) :=
   {ν | ∃ μ ∈ c, ∃ f : WithBot α → Distr β, (∀ x ∈ μ.support, f x ∈ with_bot k x) ∧ ν = μ.bind f}
 
 -- `c_bind` agrees with `distr_bind` on the underlying sets.
-lemma c_bind_eq_distr_bind {α β : Type} (c : ConvexPowerset α) (k : α → ConvexPowerset β) :
+lemma c_bind_eq_distr_bind {α β : Type u} (c : ConvexPowerset α) (k : α → ConvexPowerset β) :
     c.c_bind k = distr_bind c.set (set ∘ k) := by
   ext ν; constructor
   · rintro ⟨μ, hμ, f, hf, rfl⟩
@@ -35,19 +37,19 @@ lemma c_bind_eq_distr_bind {α β : Type} (c : ConvexPowerset α) (k : α → Co
   · rintro ⟨⟨μ, f⟩, ⟨_, ⟨_, rfl⟩, _, ⟨hμ, rfl⟩, rfl, hf⟩, rfl⟩
     exact ⟨μ, hμ, f, fun x hx ↦ by cases x <;> exact hf _ hx, rfl⟩
 
-lemma c_bind_nonempty {α β : Type} {s : ConvexPowerset α} {k : α → ConvexPowerset β} :
+lemma c_bind_nonempty {α β : Type u} {s : ConvexPowerset α} {k : α → ConvexPowerset β} :
     (s.c_bind k).Nonempty := by
   obtain ⟨μ, hμ⟩ := s.nonempty
   exact ⟨_, μ, hμ, fun x ↦ (with_bot k x).nonempty.some,
     fun x _ ↦ (with_bot k x).nonempty.some_mem, rfl⟩
 
 -- Lemma B.1 from. POPL '25
-lemma countably_convex' {ι α : Type} {s : ConvexPowerset α} {ξ : PMF ι} {f : ι → Distr α}
+lemma countably_convex' {ι α : Type u} {s : ConvexPowerset α} {ξ : PMF ι} {f : ι → Distr α}
     (h : ∀ i ∈ ξ.support, f i ∈ s) : PMF.bind ξ f ∈ s := countably_convex h s.convex s.closed
 
 namespace Distr
 
-lemma convex_hassum_1 {α : Type} {d₁ d₂ : α → ENNReal} {p q : ENNReal}
+lemma convex_hassum_1 {α : Type u} {d₁ d₂ : α → ENNReal} {p q : ENNReal}
     (h₁ : HasSum d₁ 1) (h₂ : HasSum d₂ 1) (h : p + q = 1) : HasSum (p • d₁ + q • d₂) 1 := by
   have hr (r : ENNReal) : r = r • 1 := by simp
   rw [← h]; refine HasSum.add ?_ ?_
@@ -58,24 +60,24 @@ lemma convex_hassum_1 {α : Type} {d₁ d₂ : α → ENNReal} {p q : ENNReal}
     simp only [Pi.smul_apply, smul_eq_mul, mul_one]
     rw [ENNReal.tsum_mul_left, HasSum.tsum_eq h₂]; simp only [mul_one]
 
-noncomputable def convex_sum {α : Type} (μ ν : Distr α) (p q : ENNReal) (h : p + q = 1) : Distr α :=
+noncomputable def convex_sum {α : Type u} (μ ν : Distr α) (p q : ENNReal) (h : p + q = 1) : Distr α :=
   ⟨ p • μ.val + q • ν.val, convex_hassum_1 μ.property ν.property h ⟩
 
-lemma convex_sum_apply {α : Type} {μ ν : Distr α} {p q : ENNReal} {h : p + q = 1}
+lemma convex_sum_apply {α : Type u} {μ ν : Distr α} {p q : ENNReal} {h : p + q = 1}
     {x : WithBot α} : convex_sum μ ν p q h x = p * μ x + q * ν x := rfl
 
-lemma convex_sum_0_left {α : Type} {μ ν : Distr α} {q : ENNReal} {h : 0 + q = 1} :
+lemma convex_sum_0_left {α : Type u} {μ ν : Distr α} {q : ENNReal} {h : 0 + q = 1} :
     convex_sum μ ν 0 q h = ν := by
   unfold convex_sum; simp only [zero_add] at h; subst h; simp; rfl
 
-lemma convex_sum_0_right {α : Type} {μ ν : Distr α} {p : ENNReal} {h : p + 0 = 1} :
+lemma convex_sum_0_right {α : Type u} {μ ν : Distr α} {p : ENNReal} {h : p + 0 = 1} :
     convex_sum μ ν p 0 h = μ := by
   unfold convex_sum; simp only [add_zero] at h; subst h; simp; rfl
 
 end Distr
 
 -- Lemma B.1 from POPL '25
-lemma c_bind_convex {α β : Type} {s : ConvexPowerset α} {k : α → ConvexPowerset β} :
+lemma c_bind_convex {α β : Type u} {s : ConvexPowerset α} {k : α → ConvexPowerset β} :
     Convex ENNReal (Subtype.val '' s.c_bind k) := by
   rintro _ ⟨⟨d₁, hs₁⟩, ⟨μ, hμ, f, hf, heq₁⟩, rfl⟩
   rintro _ ⟨⟨d₂, hs₂⟩, ⟨ν, hν, g, hg, heq₂⟩, rfl⟩
@@ -146,12 +148,12 @@ lemma c_bind_convex {α β : Type} {s : ConvexPowerset α} {k : α → ConvexPow
       · rw [hμx, hνx]; simp
 
 -- For some reason, the Mathlib version is only for sums indexed by ℕ
-theorem tsum_sub' {ι : Type} {f : ι → ENNReal} {g : ι → ENNReal} (h₁ : ∑' i, g i ≠ ⊤) (h₂ : g ≤ f) :
+theorem tsum_sub' {ι : Type u} {f : ι → ENNReal} {g : ι → ENNReal} (h₁ : ∑' i, g i ≠ ⊤) (h₂ : g ≤ f) :
     ∑' i, (f i - g i) = ∑' i, f i - ∑' i, g i :=
   have : ∀ i, f i - g i + g i = f i := fun i => tsub_add_cancel_of_le (h₂ i)
   ENNReal.eq_sub_of_add_eq h₁ <| by simp only [← ENNReal.tsum_add, this]
 
-lemma bind_toReal {α β : Type} {μ : Distr α} {f : WithBot α → Distr β} {y : WithBot β} :
+lemma bind_toReal {α β : Type u} {μ : Distr α} {f : WithBot α → Distr β} {y : WithBot β} :
     (μ.bind f y).toReal = ∑' x, (μ x).toReal * (f x y).toReal := by
   refine (congrArg ENNReal.toReal (PMF.bind_apply μ f y)).trans ?_
   refine (ENNReal.tsum_toReal_eq ?_).trans ?_
@@ -159,13 +161,13 @@ lemma bind_toReal {α β : Type} {μ : Distr α} {f : WithBot α → Distr β} {
     exact mul_le_one₀ (distr_upper_bound _ _) bot_le (distr_upper_bound _ _)
   · refine tsum_congr fun x ↦ ?_; simp only [ENNReal.toReal_mul]; rfl
 
-lemma c_bind_closed {α β : Type} {s : ConvexPowerset α} {k : α → ConvexPowerset β} :
+lemma c_bind_closed {α β : Type u} {s : ConvexPowerset α} {k : α → ConvexPowerset β} :
     IsClosed (s.c_bind k) :=
   c_bind_eq_distr_bind s k ▸ bind_closed s.closed
     (fun x ↦ (k x).nonempty)
     (fun x ↦ (k x).closed)
 
-lemma c_bind_upcl {α β : Type} {s : ConvexPowerset α} {k : α → ConvexPowerset β} :
+lemma c_bind_upcl {α β : Type u} {s : ConvexPowerset α} {k : α → ConvexPowerset β} :
     IsUpperSet (s.c_bind k) := by
   intro ν₁ ν₂ hle
   rintro ⟨(μ : PMF (WithBot α)), hμ, (f : WithBot α → PMF (WithBot β)), h, rfl⟩
@@ -277,7 +279,7 @@ lemma c_bind_upcl {α β : Type} {s : ConvexPowerset α} {k : α → ConvexPower
                 absurd h (ne_of_lt (lt_of_le_of_lt (distr_upper_bound _ _) (ENNReal.one_lt_top)));
           · rw [ PMF.bind_apply ]
 
-def bind {α β : Type} (s : ConvexPowerset α) (k : α → ConvexPowerset β) : ConvexPowerset β := {
+def bind {α β : Type u} (s : ConvexPowerset α) (k : α → ConvexPowerset β) : ConvexPowerset β := {
   set := s.c_bind k
   nonempty := c_bind_nonempty
   convex := c_bind_convex
@@ -288,13 +290,13 @@ def bind {α β : Type} (s : ConvexPowerset α) (k : α → ConvexPowerset β) :
 instance : Bind ConvexPowerset where
   bind := bind
 
-lemma mem_pure {α : Type} (x : α) {μ : Distr α} :
+lemma mem_pure {α : Type u} (x : α) {μ : Distr α} :
     μ ∈ (pure x : ConvexPowerset α) ↔ μ = PMF.pure (some x) := by
   simp only [pure]; constructor
   · rintro rfl; rfl
   · rintro rfl; exact Set.mem_singleton _
 
-lemma mem_bind {α β : Type} {s : ConvexPowerset α}
+lemma mem_bind {α β : Type u} {s : ConvexPowerset α}
     {k : α → ConvexPowerset β} {ν : Distr β} :
     ν ∈ s >>= k ↔
     ∃ μ ∈ s,

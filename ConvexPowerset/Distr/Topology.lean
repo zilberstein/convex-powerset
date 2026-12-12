@@ -6,10 +6,12 @@ import Mathlib.Algebra.BigOperators.Field
 
 import ConvexPowerset.Distr.Basic
 
--- Inject a Distribution into α-dimensional Euclidean Space
-def distr_inj {α : Type} (μ : Distr α) : α → NNReal := ENNReal.toNNReal ∘ μ ∘ WithBot.some
+universe u
 
-lemma distr_inj_injective {α : Type} : @Function.Injective (Distr α) (α → NNReal) distr_inj := by {
+-- Inject a Distribution into α-dimensional Euclidean Space
+def distr_inj {α : Type u} (μ : Distr α) : α → NNReal := ENNReal.toNNReal ∘ μ ∘ WithBot.some
+
+lemma distr_inj_injective {α : Type u} : @Function.Injective (Distr α) (α → NNReal) distr_inj := by {
   intro μ ν heq
   have h : ∀ x : α, μ x = ν x := by {
     intro x; unfold distr_inj at heq; simp only [distr_coe]
@@ -23,13 +25,13 @@ lemma distr_inj_injective {α : Type} : @Function.Injective (Distr α) (α → N
 }
 
 -- Topology on distributions is the product of Euclidean topologies
-instance {α : Type} : TopologicalSpace (Distr α) :=
+instance {α : Type u} : TopologicalSpace (Distr α) :=
   TopologicalSpace.induced distr_inj Pi.topologicalSpace
 
-lemma distr_inducing {α : Type} : @Topology.IsInducing (Distr α) (α → NNReal) _ _ distr_inj :=
+lemma distr_inducing {α : Type u} : @Topology.IsInducing (Distr α) (α → NNReal) _ _ distr_inj :=
   (Topology.isInducing_iff (@distr_inj α)).2 (by rfl)
 
-instance {α : Type} : T1Space (Distr α) where
+instance {α : Type u} : T1Space (Distr α) where
   t1 μ := by {
     apply distr_inducing.isClosed_iff.2
     use {distr_inj μ}; constructor
@@ -41,7 +43,7 @@ instance {α : Type} : T1Space (Distr α) where
 
 -- Based on Lemma B.4.2 of MM'05, except we use the fact that { x | f x ≤ r } is closed
 -- for any continuous function f instead of using projections
-lemma closed_finitary_half_space {α : Type} {e : α → NNReal} {r : NNReal} (s : Finset α) :
+lemma closed_finitary_half_space {α : Type u} {e : α → NNReal} {r : NNReal} (s : Finset α) :
   IsClosed { d : α → NNReal | (∑ x ∈ s, d x * e x) ≤ r } := by {
     have hcf : Continuous fun (d : α → NNReal) => ∑ x ∈ s, d x * e x :=
       continuous_finsetSum s fun x _ => Continuous.mul (continuous_apply x) continuous_const
@@ -49,7 +51,7 @@ lemma closed_finitary_half_space {α : Type} {e : α → NNReal} {r : NNReal} (s
   }
 
 -- Infinitary half-space is equal to the intersection of all related finitary half-spaces
-lemma infinitary_half_space_fin_approx {α : Type} (e : α → NNReal) (r : NNReal) :
+lemma infinitary_half_space_fin_approx {α : Type u} (e : α → NNReal) (r : NNReal) :
   { d : α → NNReal | Summable (fun x => d x * e x) ∧ ∑' x, d x * e x ≤ r } =
   ⋂ (s : Finset α), { g : α → NNReal | ∑ x ∈ s, g x * e x ≤ r } := by {
     ext d; simp only [Set.mem_setOf_eq, Set.mem_iInter]
@@ -69,16 +71,16 @@ lemma infinitary_half_space_fin_approx {α : Type} (e : α → NNReal) (r : NNRe
   }
 
 -- Lemma B.4.3 of MM'05
-lemma closed_infinitary_half_space {α : Type} (e : α → NNReal) (r : NNReal) :
+lemma closed_infinitary_half_space {α : Type u} (e : α → NNReal) (r : NNReal) :
   IsClosed { d : α → NNReal | Summable (fun x => d x * e x) ∧ ∑' x, d x * e x ≤ r } := by
     rw [infinitary_half_space_fin_approx]; exact isClosed_iInter closed_finitary_half_space
 
-noncomputable def to_distr {α : Type} (f : α → NNReal) : WithBot α → ENNReal :=
+noncomputable def to_distr {α : Type u} (f : α → NNReal) : WithBot α → ENNReal :=
   fun x => match x with
     | none => ↑(1 - ∑' y : α, f y)
     | some y => ↑(f y)
 
-lemma to_distr_sum {α : Type} {f : α → NNReal} (h : Summable f) (h' : tsum f ≤ 1) :
+lemma to_distr_sum {α : Type u} {f : α → NNReal} (h : Summable f) (h' : tsum f ≤ 1) :
   HasSum (to_distr f) 1 := by {
     rcases h with ⟨r, hr⟩
     let g : α ⊕ PUnit.{1} → ENNReal := to_distr f ∘ (Equiv.optionEquivSumPUnit α).invFun
@@ -101,7 +103,7 @@ lemma to_distr_sum {α : Type} {f : α → NNReal} (h : Summable f) (h' : tsum f
     · rw [← HasSum.tsum_eq hr]; exact ENNReal.coe_le_coe_of_le h'
   }
 
-lemma dist_inj_sum_le_1 {α : Type} {μ : Distr α} :
+lemma dist_inj_sum_le_1 {α : Type u} {μ : Distr α} :
     Summable (distr_inj μ) ∧ tsum (distr_inj μ) ≤ 1 := by
   rcases μ with ⟨d, hs⟩; simp only [distr_inj]
   have hnt : tsum d ≠ ⊤ := by simp [HasSum.tsum_eq hs]
@@ -125,7 +127,7 @@ lemma dist_inj_sum_le_1 {α : Type} {μ : Distr α} :
     have hx := ENNReal.ne_top_of_tsum_ne_top hnt (WithBot.some x)
     exact (ENNReal.toNNReal_le_toNNReal hx hx).2 (le_refl _)
 
-lemma dist_invert {α : Type} {f : α → NNReal} (h : Summable f) (h' : tsum f ≤ 1) :
+lemma dist_invert {α : Type u} {f : α → NNReal} (h : Summable f) (h' : tsum f ≤ 1) :
     ∃ μ : Distr α, distr_inj μ = f := by
   have hl (x : WithBot α) : 0 ≤ to_distr f x := bot_le
   let μ : Distr α := Subtype.mk (to_distr f) (to_distr_sum h h')
@@ -133,7 +135,7 @@ lemma dist_invert {α : Type} {f : α → NNReal} (h : Summable f) (h' : tsum f 
 
 -- The space of distributions can be decomposed as follows:
 --   Distr α = [0, 1]^α ∩ { f : α → NNReal | tsum f ≤ 1 }
-lemma dist_decomp {α : Type} :
+lemma dist_decomp {α : Type u} :
   let e (_ : α): NNReal := 1
   Set.range distr_inj =
   { f : α → NNReal | ∀ x, f x ∈ Set.Icc 0 1 } ∩
@@ -153,7 +155,7 @@ lemma dist_decomp {α : Type} :
   }
 
 -- Lemma B.4.4 of MM'05
-instance {α : Type} : CompactSpace (Distr α) := {
+instance {α : Type u} : CompactSpace (Distr α) := {
   isCompact_univ := by {
     apply distr_inducing.isCompact_iff.2
     -- Distr α = [0, 1]^α ∩ { f : α → NNReal | tsum f ≤ 1 }
@@ -167,11 +169,11 @@ instance {α : Type} : CompactSpace (Distr α) := {
   }
 }
 
-lemma prob_not_top {α : Type} {μ : Distr α} {x : WithBot α} : μ x ≠ ⊤ := by {
+lemma prob_not_top {α : Type u} {μ : Distr α} {x : WithBot α} : μ x ≠ ⊤ := by {
   rw [distr_coe]; apply ENNReal.ne_top_of_tsum_ne_top; simp [HasSum.tsum_eq μ.2]
 }
 
-noncomputable def distr_bind {α β : Type} (s : Set (Distr α)) (k : α → Set (Distr β)) :
+noncomputable def distr_bind {α β : Type u} (s : Set (Distr α)) (k : α → Set (Distr β)) :
     Set (Distr β) :=
   Function.uncurry PMF.bind '' ⋃ μ ∈ s, {μ} ×ˢ μ.support.pi (Option.elim · Set.univ k)
 --  { f : WithBot α → Distr β | ∀ x : α, ↑x ∈ μ.support → f x ∈ k x },
@@ -181,7 +183,7 @@ noncomputable def distr_bind {α β : Type} (s : Set (Distr α)) (k : α → Set
 --   AND
 --   s × { f | ∀ x, f x ∈ k x }
 -- Which is useful, since the latter set is compact
-lemma distr_bind_image {α β : Type} {s : Set (Distr α)} {k : α → Set (Distr β)}
+lemma distr_bind_image {α β : Type u} {s : Set (Distr α)} {k : α → Set (Distr β)}
     (hne : ∀ x, (k x).Nonempty) :
     distr_bind s k =
     Function.uncurry PMF.bind '' (s ×ˢ Set.univ.pi (Option.elim · Set.univ k)) := by
@@ -215,7 +217,7 @@ lemma distr_bind_image {α β : Type} {s : Set (Distr α)} {k : α → Set (Dist
     refine ⟨(μ, f), Set.mem_iUnion₂.mpr ⟨μ, hμ, Set.mem_prod.mpr ⟨Set.mem_singleton _, ?_⟩⟩, rfl⟩
     intro x _; exact hf x (Set.mem_univ _)
 
-instance {α : Type} : T2Space (Distr α) where
+instance {α : Type u} : T2Space (Distr α) where
   t2 := by
       -- Since the distributions are injective, their images under the continuous function distr_inj
       -- are distinct. Therefore, there exist open sets u' and v' in the range of distr_inj such
@@ -268,7 +270,7 @@ lemma exists_ultrafilter_of_clusterPt_image {X Y : Type*} [TopologicalSpace X]
 open Filter Topology in
 /-- If a family of distributions `d w` converges to `D` in the (induced/weak) topology, then each
 `some`-coordinate converges in `ℝ≥0∞`. -/
-lemma distr_tendsto_coord {Ω γ : Type} {l : Filter Ω} {d : Ω → Distr γ} {D : Distr γ}
+lemma distr_tendsto_coord {Ω γ : Type u} {l : Filter Ω} {d : Ω → Distr γ} {D : Distr γ}
     (hd : Tendsto d l (𝓝 D)) (y : γ) :
     Tendsto (fun w => (d w) (some y)) l (𝓝 (D (some y))) := by
   have h := (ENNReal.continuous_coe.tendsto _).comp
@@ -280,7 +282,7 @@ lemma distr_tendsto_coord {Ω γ : Type} {l : Filter Ω} {d : Ω → Distr γ} {
 open Filter Topology in
 /-- `some`-coordinate lower bound for the limit of a bind: the non-escaping contribution `P` is
 dominated by `ν` on every `some` coordinate. -/
-lemma bind_limit_some {α β Ω : Type} {l : Filter Ω} [l.NeBot]
+lemma bind_limit_some {α β Ω : Type u} {l : Filter Ω} [l.NeBot]
     {F : Ω → Distr α} {G : Ω → WithBot α → Distr β} {μ : Distr α}
     {g : WithBot α → Distr β} {ν : Distr β}
     (hμ : ∀ a : α, Tendsto (fun w => (F w) (some a)) l (𝓝 (μ (some a))))
@@ -308,7 +310,7 @@ lemma bind_limit_some {α β Ω : Type} {l : Filter Ω} [l.NeBot]
 Tail bound: if `c ≤ b` pointwise and `∑' b` is finite, the whole sum of `c` is at most its
 finite partial sum over `S` plus the `b`-tail `∑' b - ∑_S b`.
 -/
-lemma tsum_le_sum_add_tail {ι : Type} {b c : ι → ENNReal} (S : Finset ι)
+lemma tsum_le_sum_add_tail {ι : Type u} {b c : ι → ENNReal} (S : Finset ι)
     (hbc : ∀ a, c a ≤ b a) (hb : (∑' a, b a) ≠ ⊤) :
     (∑' a, c a) ≤ (∑ a ∈ S, c a) + ((∑' a, b a) - ∑ a ∈ S, b a) := by
   have h_split : (∑' a, c a) = (∑ a ∈ S, c a) + (∑' a : {a : ι | a ∉ S}, c a) := by
@@ -333,7 +335,7 @@ open Filter Topology in
 /-- Escaping-mass bound: the total `some`-mass of `ν` exceeds the non-escaping `some`-mass by at
 most `μ ⊥` (the mass that escapes to `⊥` in the source).  Proven by a double finite-subset
 argument, bounding the escaping tail by the omitted source mass (each `G w x` is a probability). -/
-lemma bind_limit_sumR {α β Ω : Type} {l : Filter Ω} [l.NeBot]
+lemma bind_limit_sumR {α β Ω : Type u} {l : Filter Ω} [l.NeBot]
     {F : Ω → Distr α} {G : Ω → WithBot α → Distr β} {μ : Distr α}
     {g : WithBot α → Distr β} {ν : Distr β}
     (hμ : ∀ a : α, Tendsto (fun w => (F w) (some a)) l (𝓝 (μ (some a))))
@@ -428,7 +430,7 @@ lemma bind_limit_sumR {α β Ω : Type} {l : Filter Ω} [l.NeBot]
 The total mass of the non-escaping contribution `P z = ∑' a, μ (some a) * g (some a) z`
 (summed over all `z`) equals `1 - μ ⊥`.
 -/
-lemma P_tsum_eq {α β : Type} {μ : Distr α} {g : WithBot α → Distr β} :
+lemma P_tsum_eq {α β : Type u} {μ : Distr α} {g : WithBot α → Distr β} :
     (∑' z : WithBot β, ∑' a : α, μ (some a) * g (some a) z) = 1 - μ ⊥ := by
   rw [ ← prob_not_bot, ← ENNReal.tsum_comm ];
   -- By definition of probability mass function, we know that $\sum_{z} g(a, z) = 1$ for each $a$.
@@ -440,7 +442,7 @@ lemma P_tsum_eq {α β : Type} {μ : Distr α} {g : WithBot α → Distr β} :
 The `⊥`-coordinate version of `bind_limit_some`, deduced from the escaping-mass bound
 `bind_limit_sumR` and the total-mass identity `P_tsum_eq`.
 -/
-lemma bind_limit_bot {α β : Type} {μ : Distr α} {g : WithBot α → Distr β} {ν : Distr β}
+lemma bind_limit_bot {α β : Type u} {μ : Distr α} {g : WithBot α → Distr β} {ν : Distr β}
     (hsumR : (∑' y : β, ν (some y)) ≤ μ ⊥ + ∑' y : β, (∑' a : α, μ (some a) * g (some a) (some y)))
     (hPtot : (∑' z : WithBot β, ∑' a : α, μ (some a) * g (some a) z) = 1 - μ ⊥) :
     (∑' a : α, μ (some a) * g (some a) ⊥) ≤ ν ⊥ := by
@@ -467,7 +469,7 @@ Reconstruction: given the pointwise bound `P ≤ ν` and the total-mass identity
 is realised as `PMF.bind μ g'` for a choice function `g'` agreeing with `g` on `some` and using a
 suitable distribution `gbot` at `⊥` (which absorbs the escaped mass).
 -/
-lemma bind_reconstruct {α β : Type} {μ : Distr α} {g : WithBot α → Distr β} {ν : Distr β}
+lemma bind_reconstruct {α β : Type u} {μ : Distr α} {g : WithBot α → Distr β} {ν : Distr β}
     (hPle : ∀ z : WithBot β, (∑' a : α, μ (some a) * g (some a) z) ≤ ν z)
     (hPtot : (∑' z : WithBot β, ∑' a : α, μ (some a) * g (some a) z) = 1 - μ ⊥) :
     ∃ gbot : Distr β,
@@ -544,7 +546,7 @@ lemma bind_reconstruct {α β : Type} {μ : Distr α} {g : WithBot α → Distr 
     symm; exact hR_eq _
 
 -- Lemma B.3 of Zilberstein et al. POPL'25
-lemma bind_closed {α β : Type} {s : Set (Distr α)} {k : α → Set (Distr β)}
+lemma bind_closed {α β : Type u} {s : Set (Distr α)} {k : α → Set (Distr β)}
   (hcs : IsClosed s)
   (hne : ∀ x : α , (k x).Nonempty)
   (h : ∀ x : α , IsClosed (k x)) :
@@ -655,7 +657,7 @@ lemma ennreal_convex_finset_mem {ι' E : Type*} [AddCommMonoid E] [Module ENNRea
 -- The finite truncation of the barycenter `PMF.bind ξ f`, where the missing mass
 -- `1 - ∑_{i ∈ F} ξ i` is placed on a fixed support point `i₀`, is a genuine convex combination of
 -- points of `s`, hence lies in `Subtype.val '' s`.
-lemma cc_approx_mem {ι α : Type} {s : Set (Distr α)} {ξ : PMF ι} {f : ι → Distr α}
+lemma cc_approx_mem {ι α : Type u} {s : Set (Distr α)} {ξ : PMF ι} {f : ι → Distr α}
     (h : ∀ i ∈ ξ.support, f i ∈ s) (hcv : Convex ENNReal (Subtype.val '' s))
     {i₀ : ι} (hi₀ : i₀ ∈ ξ.support) (F : Finset ι) (hF : i₀ ∈ F) :
     (∑ i ∈ F, ξ i • (f i).val + (1 - ∑ i ∈ F, ξ i) • (f i₀).val) ∈ Subtype.val '' s := by
@@ -695,7 +697,7 @@ lemma cc_approx_mem {ι α : Type} {s : Set (Distr α)} {ξ : PMF ι} {f : ι �
 Each Euclidean coordinate of the finite truncation converges to the corresponding coordinate of
 the barycenter `PMF.bind ξ f`.
 -/
-lemma cc_coord_tendsto {ι α : Type} {ξ : PMF ι} {f : ι → Distr α} {i₀ : ι} (a : α) :
+lemma cc_coord_tendsto {ι α : Type u} {ξ : PMF ι} {f : ι → Distr α} {i₀ : ι} (a : α) :
     Filter.Tendsto
       (fun F : Finset ι =>
         (∑ i ∈ F, ξ i * (f i).val (some a)
@@ -712,7 +714,7 @@ lemma cc_coord_tendsto {ι α : Type} {ξ : PMF ι} {f : ι → Distr α} {i₀ 
         using 2 <;> norm_num <;> try rfl
     exact prob_not_top
 
-lemma countably_convex {ι α : Type} {s : Set (Distr α)} {ξ : PMF ι} {f : ι → Distr α}
+lemma countably_convex {ι α : Type u} {s : Set (Distr α)} {ξ : PMF ι} {f : ι → Distr α}
     (h : ∀ i ∈ ξ.support, f i ∈ s)
     (hcv : Convex ENNReal (Subtype.val '' s))
     (hcl : IsClosed s) : PMF.bind ξ f ∈ s := by

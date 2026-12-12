@@ -5,9 +5,11 @@ Authors: Noam Zilberstein
 import ConvexPowerset.Monad.Order
 import ConvexPowerset.Powerdomain
 
+universe u
+
 namespace ConvexPowerset
 
-lemma convex_sum_mem {α : Type} {s : ConvexPowerset α} {μ ν : Distr α}
+lemma convex_sum_mem {α : Type u} {s : ConvexPowerset α} {μ ν : Distr α}
     (hμ : μ ∈ s) (hν : ν ∈ s) {p q : ENNReal} (h : p + q = 1) :
     Distr.convex_sum μ ν p q h ∈ s := by
   obtain ⟨_, hmem, heq⟩ :=
@@ -19,7 +21,7 @@ lemma convex_sum_mem {α : Type} {s : ConvexPowerset α} {μ ν : Distr α}
   conv => arg 2; exact Subtype.ext heq.symm
   exact hmem
 
-def singleton {α : Type} (μ : PMF α) : ConvexPowerset α := {
+def singleton {α : Type u} (μ : PMF α) : ConvexPowerset α := {
   set := { PMF.to_distr μ }
   nonempty := ⟨_, Set.mem_singleton _⟩
   convex := by
@@ -32,15 +34,15 @@ def singleton {α : Type} (μ : PMF α) : ConvexPowerset α := {
     symm; exact proper_dist_maximal rfl hle
 }
 
-def prob {α ι : Type} (ξ : PMF ι) (s : ι → ConvexPowerset α) : ConvexPowerset α :=
+def prob {α ι : Type u} (ξ : PMF ι) (s : ι → ConvexPowerset α) : ConvexPowerset α :=
     singleton ξ >>= s
 
 set_option linter.deprecated false in
-def bernoulli {α : Type} {p : NNReal} (h : p ≤ 1) (s t : ConvexPowerset α) :
+noncomputable def bernoulli {α : Type u} {p : NNReal} (h : p ≤ 1) (s t : ConvexPowerset α) :
     ConvexPowerset α :=
-  prob (PMF.bernoulli p h) fun b ↦ if b then s else t
+  prob ((PMF.bernoulli p h).map ULift.up) fun b ↦ if b.down then s else t
 
-lemma prob_monotone {α ι : Type} (ξ : PMF ι) : Monotone (@prob α ι ξ) :=
+lemma prob_monotone {α ι : Type u} (ξ : PMF ι) : Monotone (@prob α ι ξ) :=
   fun _ _ ↦ bind_monotone (le_refl _)
 
 end ConvexPowerset
@@ -48,12 +50,12 @@ end ConvexPowerset
 -- This really belongs in mathlib, but it doesn't exist
 namespace OmegaCompletePartialOrder
 
-def const {α : Type} [Preorder α] (x : α) : Chain α := {
+def const {α : Type u} [Preorder α] (x : α) : Chain α := {
   toFun _ := x
   monotone' _ _ _ := le_refl _
 }
 
-lemma ωSup_const {α : Type} [OmegaCompletePartialOrder α] (x : α) :
+lemma ωSup_const {α : Type u} [OmegaCompletePartialOrder α] (x : α) :
     ωSup (const x) = x := by
   refine le_antisymm (ωSup_le _ _ ?_) ?_
   · intro _; exact le_refl _
@@ -64,7 +66,7 @@ end OmegaCompletePartialOrder
 namespace ConvexPowerset
 
 open OmegaCompletePartialOrder in
-lemma prob_continuous {α ι : Type} (ξ : PMF ι) :
+lemma prob_continuous {α ι : Type u} (ξ : PMF ι) :
     ωScottContinuous (@prob α ι ξ) := by
   refine ωScottContinuous.of_monotone_map_ωSup ⟨prob_monotone _, fun c ↦ ?_⟩
   unfold prob
@@ -72,12 +74,12 @@ lemma prob_continuous {α ι : Type} (ξ : PMF ι) :
   refine (bind_continuous _ _).symm.trans (congrArg _ ?_)
   ext1; ext1 i; rfl
 
-def singleton' {α : Type} (μ : Distr α) : ConvexPowerset α :=
+def singleton' {α : Type u} (μ : Distr α) : ConvexPowerset α :=
     prob μ fun x ↦ match x with
     | Option.none => ⊥
     | Option.some x => pure x
 
-lemma self_mem_singleton' {α : Type} (μ : Distr α) : μ ∈ singleton' μ := by
+lemma self_mem_singleton' {α : Type u} (μ : Distr α) : μ ∈ singleton' μ := by
   let f : WithBot (WithBot α) → Distr α := fun x ↦ PMF.pure
     (match x with
       | Option.none => (⊥ : WithBot α)
@@ -100,7 +102,7 @@ lemma self_mem_singleton' {α : Type} (μ : Distr α) : μ ∈ singleton' μ := 
       · show μ y * (PMF.pure y) x = 0
         rw [PMF.pure_apply_of_ne _ _ (fun h => hy (congrArg WithBot.some h.symm)), mul_zero]
 
-lemma singleton'_set_eq {α : Type} (μ : Distr α) :
+lemma singleton'_set_eq {α : Type u} (μ : Distr α) :
     (singleton' μ).set = { ν | μ ≤ ν } := by
   ext ν; constructor
   · rintro ⟨_, rfl, f, h, rfl⟩
@@ -119,7 +121,7 @@ lemma singleton'_set_eq {α : Type} (μ : Distr α) :
   · intro hle; exact (singleton' _).upcl hle (self_mem_singleton' _)
 
 -- The set of all distributions over a finite type is closed
-lemma finite_distrs_closed {ι : Type} [Finite ι] :
+lemma finite_distrs_closed {ι : Type u} [Finite ι] :
     IsClosed (PMF.to_distr '' Set.univ : Set (Distr ι)) := by
   refine distr_inducing.isClosed_iff.mpr ⟨{ f | tsum f = 1 }, ?_, ?_⟩
   · refine isClosed_eq ?_ continuous_const
@@ -145,7 +147,7 @@ lemma finite_distrs_closed {ι : Type} [Finite ι] :
         _ = 1 := by rw [PMF.tsum_coe, ENNReal.toNNReal_one]
 
 -- Construct a convex powerset as the convex hull of a finite type
-def finitely_generated {ι : Type} [Finite ι] [Nonempty ι] : ConvexPowerset ι := {
+def finitely_generated {ι : Type u} [Finite ι] [Nonempty ι] : ConvexPowerset ι := {
   set := PMF.to_distr '' Set.univ
   nonempty := by
     let i := Classical.arbitrary ι
@@ -170,13 +172,13 @@ def finitely_generated {ι : Type} [Finite ι] [Nonempty ι] : ConvexPowerset ι
 }
 
 -- Construct the convex hull of a finset. If the set is empty, then it is defined as ⊥
-def of_finset {α : Type} (s : Finset α) : ConvexPowerset α :=
+def of_finset {α : Type u} (s : Finset α) : ConvexPowerset α :=
   if h : s.Nonempty then @finitely_generated ↑s _ h.coe_sort >>= fun i ↦ pure i.val else ⊥
 
-def nondet {ι α : Type} [Finite ι] [Nonempty ι] (s : ι → ConvexPowerset α) : ConvexPowerset α :=
+def nondet {ι α : Type u} [Finite ι] [Nonempty ι] (s : ι → ConvexPowerset α) : ConvexPowerset α :=
   finitely_generated >>= s
 
-lemma mem_nondet {ι α : Type} [Finite ι] [Nonempty ι] {s : ι → ConvexPowerset α} {μ : Distr α} :
+lemma mem_nondet {ι α : Type u} [Finite ι] [Nonempty ι] {s : ι → ConvexPowerset α} {μ : Distr α} :
     μ ∈ nondet s ↔ ∃ ξ : PMF ι, ∃ k ∈ ξ.support.pi (set ∘ s), μ = ξ.bind k := by
   change μ ∈ c_bind finitely_generated s ↔ _
   constructor
@@ -196,11 +198,11 @@ lemma mem_nondet {ι α : Type} [Finite ι] [Nonempty ι] {s : ι → ConvexPowe
       refine ((congrArg₂ (· + ·) rfl (zero_mul _)).trans (add_zero _)).trans ?_
       exact (PMF.bind_apply _ _ x).symm
 
-lemma nondet_monotone {ι α : Type} [Finite ι] [Nonempty ι] : Monotone (@nondet ι α _ _) :=
+lemma nondet_monotone {ι α : Type u} [Finite ι] [Nonempty ι] : Monotone (@nondet ι α _ _) :=
   fun _ _ ↦ bind_monotone (le_refl _)
 
 open OmegaCompletePartialOrder in
-lemma nondet_continuous {α ι : Type} [Finite ι] [Nonempty ι] :
+lemma nondet_continuous {α ι : Type u} [Finite ι] [Nonempty ι] :
     ωScottContinuous (@nondet ι α _ _) := by
   refine ωScottContinuous.of_monotone_map_ωSup ⟨nondet_monotone, fun c ↦ ?_⟩
   unfold nondet
@@ -208,7 +210,7 @@ lemma nondet_continuous {α ι : Type} [Finite ι] [Nonempty ι] :
   refine (bind_continuous _ _).symm.trans (congrArg _ ?_)
   ext1; ext1 i; rfl
 
-def nondet₂ {α : Type} (s t : ConvexPowerset α) :=
-  nondet fun (b : Bool) ↦ if b then s else t
+def nondet₂ {α : Type u} (s t : ConvexPowerset α) :=
+  nondet fun (b : ULift Bool) ↦ if b.down then s else t
 
 end ConvexPowerset

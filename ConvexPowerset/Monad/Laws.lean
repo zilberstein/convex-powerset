@@ -4,15 +4,17 @@ Authors: Noam Zilberstein
 -/
 import ConvexPowerset.Monad
 
+universe u
+
 namespace ConvexPowerset
 
-private lemma bind_apply_dd {α β : Type} (μ : Distr α) (f : WithBot α → Distr β) (y : WithBot β) :
+private lemma bind_apply_dd {α β : Type u} (μ : Distr α) (f : WithBot α → Distr β) (y : WithBot β) :
     PMF.bind μ f y = ∑' x, μ x * f x y := PMF.bind_apply μ f y
 
-private lemma bind_apply_dp {α β : Type} (μ : Distr α) (f : WithBot α → PMF (WithBot β))
+private lemma bind_apply_dp {α β : Type u} (μ : Distr α) (f : WithBot α → PMF (WithBot β))
     (y : WithBot β) : PMF.bind μ f y = ∑' x, μ x * f x y := PMF.bind_apply μ f y
 
-lemma pure_bind {α β : Type} (x : α) (k : α → ConvexPowerset β) : pure x >>= k = k x := by
+lemma pure_bind {α β : Type u} (x : α) (k : α → ConvexPowerset β) : pure x >>= k = k x := by
   ext d; constructor
   · intro hd; obtain ⟨μ, hμ, f, hf, rfl⟩ := mem_bind.mp hd
     obtain rfl := (mem_pure _).mp hμ
@@ -35,12 +37,12 @@ lemma pure_bind {α β : Type} (x : α) (k : α → ConvexPowerset β) : pure x 
       exact (hf x).2
     · refine Eq.symm ((PMF.pure_bind _ g).trans ?_); exact (hf x).1 rfl
 
-noncomputable def pmf_with_bot {α β : Type} (f : α → Distr β) (x : WithBot α) : Distr β :=
+noncomputable def pmf_with_bot {α β : Type u} (f : α → Distr β) (x : WithBot α) : Distr β :=
   match x with
   | ⊥ => ⊥
   | WithBot.some y => f y
 
-lemma with_bot_bind {α β γ : Type} {f : α → Distr β} {g : β → Distr γ} :
+lemma with_bot_bind {α β γ : Type u} {f : α → Distr β} {g : β → Distr γ} :
     (pmf_with_bot fun x => PMF.bind (f x) (pmf_with_bot g)) =
     fun x => PMF.bind (pmf_with_bot f x) (pmf_with_bot g) := by
   unfold pmf_with_bot; ext x y; cases x with
@@ -49,7 +51,7 @@ lemma with_bot_bind {α β γ : Type} {f : α → Distr β} {g : β → Distr γ
     refine Eq.symm ((DFunLike.congr_fun (PMF.pure_bind (⊥ : WithBot β) _) y).trans ?_); rfl
   | coe z => simp
 
-lemma pmf_bind_congr {α β : Type} {μ : PMF α} {f g : α → PMF β} (h : ∀ x ∈ μ.support, f x = g x) :
+lemma pmf_bind_congr {α β : Type u} {μ : PMF α} {f g : α → PMF β} (h : ∀ x ∈ μ.support, f x = g x) :
     μ.bind f = μ.bind g := by
   ext y; rw [PMF.bind_apply, PMF.bind_apply]; refine tsum_congr ?_
   intro x; by_cases hx : x ∈ μ.support
@@ -57,7 +59,7 @@ lemma pmf_bind_congr {α β : Type} {μ : PMF α} {f g : α → PMF β} (h : ∀
   · simp at hx; simp [hx]
 
 -- Lemma B.7 from POPL '25
-lemma bind_assoc_convex {α β γ : Type} {μ : Distr α} {ν : WithBot α → Distr β}
+lemma bind_assoc_convex {α β γ : Type u} {μ : Distr α} {ν : WithBot α → Distr β}
     {ξ : WithBot α → WithBot β → Distr γ}
     {g : WithBot β → ConvexPowerset γ}
     (h : ∀ x ∈ PMF.support μ, ∀ y ∈ PMF.support (ν x), ξ x y ∈ g y) :
@@ -123,7 +125,7 @@ lemma bind_assoc_convex {α β γ : Type} {μ : Distr α} {ν : WithBot α → D
         refine False.elim (ne_top_of_le_ne_top ENNReal.one_ne_top ?_ hc); rw [← h]
         simp only [PMF.bind]; exact ENNReal.le_tsum (f := fun b => ∑' a, μ a * (ν a) b) y
 
-lemma bind_union {α β : Type} (s : ConvexPowerset α) (f : α → ConvexPowerset β) :
+lemma bind_union {α β : Type u} (s : ConvexPowerset α) (f : α → ConvexPowerset β) :
     set (bind s f) =
     ⋃ μ ∈ s, PMF.bind μ '' (μ.support.pi (Option.elim · Set.univ (set ∘ f))) := by
   ext ν; change ν ∈ s >>= f ↔ _; rw [mem_bind]
@@ -133,7 +135,7 @@ lemma bind_union {α β : Type} (s : ConvexPowerset α) (f : α → ConvexPowers
     obtain ⟨μ, hμ, g, hg, rfl⟩ := Set.mem_iUnion₂.mp hν
     exact ⟨μ, hμ, g, hg, rfl⟩
 
-lemma bind_bind_1 {α β γ : Type} (s : ConvexPowerset α) (f : α → ConvexPowerset β)
+lemma bind_bind_1 {α β γ : Type u} (s : ConvexPowerset α) (f : α → ConvexPowerset β)
     (g : β → ConvexPowerset γ) :
     set (s >>= f >>= g) =
     { d | ∃ μ  ∈ s,
@@ -164,7 +166,7 @@ lemma bind_bind_1 {α β γ : Type} (s : ConvexPowerset α) (f : α → ConvexPo
       | bot => exact Set.mem_univ _
       | coe y => exact hg _ (Set.mem_iUnion₂.mpr ⟨x, hx, hxy⟩)
 
-lemma bind_bind_2 {α β γ : Type} (s : ConvexPowerset α) (f : α → ConvexPowerset β)
+lemma bind_bind_2 {α β γ : Type u} (s : ConvexPowerset α) (f : α → ConvexPowerset β)
     (g : β → ConvexPowerset γ) :
     (s >>= fun (x : α) => f x >>= g).set =
     { d | ∃ μ  ∈ s,
@@ -213,7 +215,7 @@ lemma bind_bind_2 {α β γ : Type} (s : ConvexPowerset α) (f : α → ConvexPo
       · exact Set.mem_univ ?_
       · exact hξ x hx _ hy
 
-lemma bind_assoc {α β γ : Type} (s : ConvexPowerset α)
+lemma bind_assoc {α β γ : Type u} (s : ConvexPowerset α)
     (f : α → ConvexPowerset β) (g : β → ConvexPowerset γ) :
     s >>= f >>= g = s >>= fun (x : α) => f x >>= g := by
   ext1; rw [bind_bind_1, bind_bind_2]; ext d
@@ -228,7 +230,7 @@ lemma bind_assoc {α β γ : Type} (s : ConvexPowerset α)
   · intro ⟨ξ, hξ, hd⟩; subst hd
     exact bind_assoc_convex hξ
 
-lemma bind_pure {α : Type} (s : ConvexPowerset α) : s >>= pure = s := by
+lemma bind_pure {α : Type u} (s : ConvexPowerset α) : s >>= pure = s := by
   ext μ; constructor
   · intro hμ'
     obtain ⟨ν, hν, f, h, rfl⟩ := mem_bind.mp hμ'
